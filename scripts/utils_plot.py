@@ -684,12 +684,20 @@ def _build_city_traces(df_, var, color, tooltip_mode, df_planned):
         return 10.0
     merged['size_been'] = merged['been'].apply(_size)
     merged['size_total'] = merged['total'].apply(_size)
+    # Draw big markers first so small ones sit on top of them: where markers
+    # overlap, plotly's hover prefers the smaller one, so it then matches the
+    # marker you see under the cursor.
+    merged = merged.sort_values('size_total', ascending=False, kind='stable')
 
     solid = merged[merged['been'] > 0].copy()
     rings_both = merged[(merged['been'] > 0) & (merged['planned'] > 0)].copy()
     planned_only = merged[(merged['been'] == 0) & (merged['planned'] > 0)].copy()
 
     def _tt_solid(row):
+        # The solid dot sits inside a city's planned ring and wins the hover
+        # there, so it carries the full been / planned / total text too.
+        if row['planned'] > 0:
+            return _tt_ring(row)
         v = row['been']
         return f"{row['city']}: {v}" if tooltip_mode == 'raw' else f"{row['city']}: {format_days_to_ymwd(v)}"
 
@@ -943,6 +951,31 @@ _TRAVEL_BARS_SCRIPT = r"""
 """
 
 
+_GEO_ZOOM_REDRAW_SCRIPT = r"""
+(function(){
+  // plotly.js bug (globe scroll zoom): each wheel step redraws the globe and
+  // only then turns it towards the cursor, so the drawing always lags one step
+  // behind the projection that hover uses. After zooming, hover then looked
+  // for each marker tens of pixels from where it is drawn (more so the further
+  // in). Redraw once more after each zoom step so the two agree.
+  var gd = document.getElementById('{plot_id}');
+  if (!gd || !gd.on) return;
+  var pending = false;
+  function redraw(){
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(function(){
+      pending = false;
+      var geo = gd._fullLayout && gd._fullLayout.geo && gd._fullLayout.geo._subplot;
+      if (geo && geo.render) geo.render();
+    });
+  }
+  gd.on('plotly_relayouting', redraw);
+  gd.on('plotly_relayout', redraw);
+})();
+"""
+
+
 _RESET_HOOK_SCRIPT = r"""
 (function(){
   var gd = document.getElementById('{plot_id}');
@@ -1131,6 +1164,9 @@ def create_map(
         margin=dict(l=0, r=0, t=0, b=0),
         dragmode="pan",
         hovermode="closest",
+        # City markers answer hover only when the cursor is on them (or
+        # within 2 px of their edge), not up to plotly's default 20 px away.
+        hoverdistance=2,
         showlegend=False,
     )
     if menus:
@@ -1161,6 +1197,7 @@ def create_map(
         if menus:
             post_scripts.append(_RESIZE_POST_SCRIPT)
         post_scripts.append(_RESET_HOOK_SCRIPT)
+        post_scripts.append(_GEO_ZOOM_REDRAW_SCRIPT)
         if post_scripts:
             write_kwargs['post_script'] = post_scripts
         fig.write_html(save_path, **write_kwargs)
