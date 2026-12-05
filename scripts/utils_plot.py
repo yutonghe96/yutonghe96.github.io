@@ -1022,12 +1022,15 @@ def create_map(
     df_routes=None,
     today=None,
     route_style=None,
+    zoom_range=(1, 8),
     save_path=None
 ):
     """``df_routes``: chronological itinerary (columns coordinates, start_date),
     e.g. the full trips_verbose; when given, the city level gets faint lines
     between consecutive stays. ``today`` splits flown from planned legs.
-    ``route_style``: optional dict of color / width / opacity."""
+    ``route_style``: optional dict of color / width / opacity.
+    ``zoom_range``: (min, max) projection scale the user can zoom to;
+    1 is the default fully-zoomed-out view."""
 
     # ---- Normalize projection_type and level ----
     if isinstance(projection_type, dict):
@@ -1077,6 +1080,8 @@ def create_map(
 
     fig.update_geos(
         projection_type=initial_projection,
+        projection_minscale=zoom_range[0],
+        projection_maxscale=zoom_range[1],
         showland=True,
         landcolor="white",
         showocean=True,
