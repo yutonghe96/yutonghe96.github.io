@@ -1,0 +1,5 @@
+# Chart pages written by the notebooks in scripts/ are output, not source:
+# keep them out of GitHub's language stats.
+attachments/*.html linguist-generated
+# The estimator page is hand-written; keep counting it.
+attachments/estimator.html -linguist-generated
