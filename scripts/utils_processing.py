@@ -378,23 +378,12 @@ def get_country_codes(country_name):
     except LookupError:
         return None, None
 
-# Helper function to add alpha-2 and alpha-3 codes
+# Add alpha-2 and alpha-3 codes (one lookup per row)
 def add_country_codes(df, name_col='country'):
-    def get_alpha2(name):
-        try:
-            return pycountry.countries.lookup(name).alpha_2
-        except LookupError:
-            return None
-
-    def get_alpha3(name):
-        try:
-            return pycountry.countries.lookup(name).alpha_3
-        except LookupError:
-            return None
-
     df = df.copy()
-    df['code2'] = df[name_col].apply(get_alpha2)
-    df['code3'] = df[name_col].apply(get_alpha3)
+    codes = df[name_col].apply(get_country_codes)
+    df['code2'] = codes.str[0]
+    df['code3'] = codes.str[1]
     return df
 
 def format_days_to_ymwd(n):
@@ -445,32 +434,3 @@ def format_days_to_ymwd(n):
         if rem_days > 0:
             parts.append(fmt_days(rem_days))
         return " ".join(parts)
-
-def update_country_data(df, country_name, year_updates=None, new_days=None):
-    # Locate the row for the country
-    row_idx = df[df['country'] == country_name].index
-    if len(row_idx) == 0:
-        raise ValueError(f"Country '{country_name}' not found in DataFrame.")
-    row_idx = row_idx[0]
-
-    # Apply year updates
-    if year_updates:
-        for year, value in year_updates.items():
-            if year not in df.columns:
-                df[year] = 0
-            df.at[row_idx, year] = value
-
-    # Update days and recalculate log_days
-    if new_days is not None:
-        df.at[row_idx, 'days'] = new_days
-
-    # Ensure days is numeric and calculate log_days
-    days_val = df.at[row_idx, 'days']
-    df.at[row_idx, 'log_days'] = np.log(days_val) if days_val > 0 else 0.0
-    df.to_csv('map.csv', index=False)
-
-    return df
-
-def geometric_series(r, a=1, n=12):
-    s = a*(r**n-1)/(r-1)
-    return s
