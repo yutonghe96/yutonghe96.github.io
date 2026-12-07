@@ -383,6 +383,7 @@ def plot_bar_time_series(
     config = {
         "displayModeBar": True,        # show mode bar
         "displaylogo": False,          # remove Plotly logo
+        "showSendToCloud": False,      # hide Plotly 4 "Share chart" cloud button
         "modeBarButtonsToRemove": [    # buttons to remove
         "toImage",                     # download as PNG
         #"zoom2d",                      # optional: keep zoom if you want
@@ -1175,6 +1176,7 @@ def create_map(
     config = {
         "displayModeBar": True,
         "displaylogo": False,
+        "showSendToCloud": False,
         "scrollZoom": True,
         "modeBarButtonsToRemove": [
             "toImage", "zoom2d", "pan2d",
